@@ -665,6 +665,32 @@ test.describe("Servicios — compara contra el monto facturado del mes anterior"
       item.getByRole("button", { name: "Editar monto" }),
     ).toContainText("$72.375");
   });
+
+  test("hereda el monto del mes anterior y no muestra tachado si no se editó", async ({
+    authenticatedPage: page,
+    adminClient,
+  }) => {
+    test.slow();
+    const now = new Date();
+    const currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-01`;
+    const { error } = await adminClient
+      .from("fixed_expense_instances")
+      .update({ amount_override: null })
+      .eq("template_id", templateId)
+      .eq("month", currentMonth);
+    expect(error).toBeNull();
+
+    const expenses = new ExpensesPage(page);
+    await expenses.goto();
+    await expenses.selectTab("Servicios");
+
+    const item = page.locator("li", { hasText: DESCRIPCION }).first();
+    await expect(item).toBeVisible({ timeout: 15_000 });
+    await expect(
+      item.getByRole("button", { name: "Editar monto" }),
+    ).toContainText("$145.000");
+    await expect(item.locator(".line-through")).toHaveCount(0);
+  });
 });
 
 // ── Cuota — Progress ARIA preservation (Slice 1a / DS refactor) ──────────────

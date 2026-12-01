@@ -4,6 +4,8 @@ import { useQuery } from "@tanstack/react-query";
 import { createClient } from "@/lib/supabase/client";
 import { getCoupleMemberProfiles } from "@/lib/actions/couple";
 import { isInstallmentActiveInMonth } from "@/lib/utils/installments";
+import { getMonthDate, getPreviousMonthDate } from "@/lib/utils";
+import { applyCurrentMonthCarry } from "@/lib/utils/reference-amount";
 
 export function monthlyDataQueryOptions(
   coupleId: string | null,
@@ -76,6 +78,17 @@ export function monthlyDataQueryOptions(
 
       const installmentPurchases = purchases.data ?? [];
 
+      let fixedInstances = instances.data ?? [];
+      if (month === getMonthDate()) {
+        const [y, m] = month.split("-").map(Number);
+        const { data: previous } = await supabase
+          .from("fixed_expense_instances")
+          .select("*, fixed_expense_templates(*)")
+          .eq("couple_id", coupleId)
+          .eq("month", getPreviousMonthDate(new Date(y, m - 1, 1)));
+        fixedInstances = applyCurrentMonthCarry(fixedInstances, previous ?? []);
+      }
+
       return {
         incomes: incomes.data ?? [],
         // Full, unfiltered list — /expenses keeps listing every purchase
@@ -88,7 +101,7 @@ export function monthlyDataQueryOptions(
         activeInstallmentPurchases: installmentPurchases.filter((p) =>
           isInstallmentActiveInMonth(p, month),
         ),
-        fixedExpenseInstances: instances.data ?? [],
+        fixedExpenseInstances: fixedInstances,
         variableExpenses: variables.data ?? [],
         cards: cards.data ?? [],
         installmentMonthOverrides: overrides.data ?? [],

@@ -1,5 +1,8 @@
 import { describe, it, expect } from "vitest";
-import { resolveReferenceAmount } from "../reference-amount";
+import {
+  resolveReferenceAmount,
+  applyCurrentMonthCarry,
+} from "../reference-amount";
 import type { Database } from "@/types/database";
 
 type FixedExpenseTemplate =
@@ -89,5 +92,29 @@ describe("resolveReferenceAmount", () => {
     // would print "El mes pasado pagaste $72.375" for a bill that was NEVER
     // actually billed last month either — a fabricated fact. Must hide instead.
     expect(resolveReferenceAmount(instance)).toBeNull();
+  });
+});
+
+describe("applyCurrentMonthCarry", () => {
+  it("inherits last month's billed amount when the current row was never edited", () => {
+    const previous = makeInstance({ amount_override: 84_587 });
+    const [result] = applyCurrentMonthCarry(
+      [makeInstance({ month: "2026-07-01" })],
+      [previous],
+    );
+    expect(result.amount_override).toBe(84_587);
+  });
+
+  it("keeps an edited amount and ignores an unbilled previous month", () => {
+    const previous = makeInstance({ amount_override: 84_587 });
+    const [edited] = applyCurrentMonthCarry(
+      [makeInstance({ amount_override: 90_000 })],
+      [previous],
+    );
+    expect(edited.amount_override).toBe(90_000);
+
+    const unbilled = makeInstance({ status: "AWAITING_BILL" });
+    const [plain] = applyCurrentMonthCarry([makeInstance()], [unbilled]);
+    expect(plain.amount_override).toBeNull();
   });
 });
