@@ -23,6 +23,30 @@ type FixedExpenseInstance =
  * through `isBilled` first closes that door structurally, the same way
  * `partitionByBill` does for the totals.
  */
+/**
+ * Current-month rows that were never edited (`amount_override` null) inherit
+ * last month's billed amount instead of the template's original amount.
+ * Edited and unbilled rows are left untouched; callers only apply this to the
+ * current month so closed months keep their history.
+ */
+export function applyCurrentMonthCarry<T extends FixedExpenseInstance>(
+  current: T[],
+  previous: FixedExpenseInstance[],
+): T[] {
+  const previousByTemplate = new Map<string, number | null>(
+    previous.map((p) => [p.template_id, resolveReferenceAmount(p)]),
+  );
+  return current.map((instance) => {
+    if (instance.amount_override != null || !isBilled(instance)) {
+      return instance;
+    }
+    const carried = previousByTemplate.get(instance.template_id);
+    return carried == null
+      ? instance
+      : { ...instance, amount_override: carried };
+  });
+}
+
 export function resolveReferenceAmount(
   previousInstance: FixedExpenseInstance | null | undefined,
 ): number | null {
